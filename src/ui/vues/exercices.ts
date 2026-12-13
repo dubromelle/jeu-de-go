@@ -10,6 +10,7 @@ const SERIES = [
   { id: 'bases', nom: 'Bases (capture, atari, yeux)' },
   { id: 'avance1', nom: 'Avancé 1 : bon côté et filets' },
   { id: 'avance2', nom: 'Avancé 2 : fuites et pièges' },
+  { id: 'avance3', nom: 'Avancé 3 : vie et mort' },
 ] as const;
 type Serie = (typeof SERIES)[number]['id'];
 
@@ -26,7 +27,8 @@ export function vueExercices(racine: HTMLElement): void {
   const idsBases = EXERCICES.map((e) => e.id);
   const ids1 = PARCOURS.filter((t) => t.niveau === 1).map((t) => t.id);
   const ids2 = PARCOURS.filter((t) => t.niveau === 2).map((t) => t.id);
-  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2], bases: idsBases, avance1: ids1, avance2: ids2 };
+  const ids3 = PARCOURS.filter((t) => t.niveau === 3).map((t) => t.id);
+  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2, ...ids3], bases: idsBases, avance1: ids1, avance2: ids2, avance3: ids3 };
 
   const menu = document.createElement('label');
   menu.className = 'choix';
@@ -73,9 +75,10 @@ export function vueExercices(racine: HTMLElement): void {
   }
 
   // Parcours avancé : tactique à plusieurs coups, l'ordinateur répond.
-  const avance: { id: 'avance1' | 'avance2'; niveau: 1 | 2; titre: string }[] = [
+  const avance: { id: 'avance1' | 'avance2' | 'avance3'; niveau: 1 | 2 | 3; titre: string }[] = [
     { id: 'avance1', niveau: 1, titre: 'Avancé 1 : attaquer du bon côté et tendre un filet' },
     { id: 'avance2', niveau: 2, titre: 'Avancé 2 : fuir et déjouer les pièges' },
+    { id: 'avance3', niveau: 3, titre: 'Avancé 3 : vie et mort dans le coin' },
   ];
   let introAvance = false;
   for (const a of avance) {
