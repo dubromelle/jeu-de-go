@@ -6,6 +6,13 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Service worker : s'exécute dans un contexte différent de la page.
+    files: ['public/sw.js'],
+    languageOptions: {
+      globals: { self: 'readonly', caches: 'readonly', fetch: 'readonly' },
+    },
+  },
+  {
     // Le moteur doit rester pur : aucune dépendance au navigateur.
     files: ['src/engine/**/*.ts'],
     rules: {
