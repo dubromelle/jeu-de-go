@@ -1,3 +1,4 @@
+import { compter, type Score } from './comptage';
 import { groupeDe } from './groupe';
 import { Plateau } from './plateau';
 import { adversaire, type Couleur, type Position } from './types';
@@ -35,6 +36,11 @@ export class Partie {
 
   get terminee(): boolean {
     return this.passesConsecutives >= 2;
+  }
+
+  /** Score actuel (comptage simple, voir comptage.ts). */
+  score(komi?: number): Score {
+    return compter(this.plateau, komi);
   }
 
   /** Le joueur courant passe son tour. Deux passes consécutives terminent la partie. */
