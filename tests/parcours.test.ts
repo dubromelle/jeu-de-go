@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { creerPartieTactique, joueurDe, PARCOURS, problemeDe } from '../src/content/parcours';
+import { creerPartieTactique, joueurDe, PARCOURS, problemeDe, ZONE_VIE_MORT } from '../src/content/parcours';
+import { Partie } from '../src/engine/partie';
 import { coupsGagnants, reponseAdverse } from '../src/engine/solveur';
 import type { Position } from '../src/engine/types';
 
@@ -7,9 +8,9 @@ const cle = (p: Position): string => `${p.x},${p.y}`;
 const tri = (l: Position[]): string[] => l.map(cle).sort();
 
 describe('parcours avancé', () => {
-  it('a 16 exercices aux identifiants uniques', () => {
-    expect(PARCOURS).toHaveLength(16);
-    expect(new Set(PARCOURS.map((t) => t.id)).size).toBe(16);
+  it('a 24 exercices aux identifiants uniques', () => {
+    expect(PARCOURS).toHaveLength(24);
+    expect(new Set(PARCOURS.map((t) => t.id)).size).toBe(24);
   });
 
   for (const t of PARCOURS) {
@@ -52,7 +53,7 @@ describe('parcours avancé', () => {
           restants -= 1;
           if (t.role === 'defenseur') {
             expect(p.plateau.lire(t.cible)).not.toBeNull();
-            if (restants === 0) fini = true;
+            if (restants === 0 || tour + 1 >= (t.manches ?? t.profondeur)) fini = true;
           }
         }
         expect(fini).toBe(true);
@@ -66,4 +67,13 @@ describe('parcours avancé', () => {
       });
     });
   }
+});
+
+describe('vie et mort : un T dont la barre longe le bord vit toujours', () => {
+  it('Noir n\'a aucun coup qui tue', () => {
+    const lignes = ['...OX....', 'O.OOX....', 'OOOOX....', 'OOOOX....', 'XXXXX....', '.........', '.........', '.........', '.........'];
+    const partie = Partie.depuisTexte(lignes, 'noir');
+    const gagnants = coupsGagnants(partie, { cible: { x: 3, y: 0 }, profondeur: 6, zone: ZONE_VIE_MORT }, 'attaquant');
+    expect(gagnants).toEqual([]);
+  });
 });

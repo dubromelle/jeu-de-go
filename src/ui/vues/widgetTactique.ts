@@ -21,6 +21,8 @@ export function creerWidgetTactique(t: Tactique, surReussite?: () => void): HTML
   let partie = creerPartieTactique(t);
   /** Coups de l'attaquant qui restent à jouer. */
   let restants = t.profondeur;
+  /** Coups déjà joués par l'élève. */
+  let joues = 0;
   let fini: 'succes' | 'echec' | null = null;
   let attente = false;
   let dernier: Position | undefined;
@@ -53,6 +55,7 @@ export function creerWidgetTactique(t: Tactique, surReussite?: () => void): HTML
   const btnRecommencer = bouton('Recommencer', () => {
     partie = creerPartieTactique(t);
     restants = t.profondeur;
+    joues = 0;
     fini = null;
     attente = false;
     dernier = undefined;
@@ -68,7 +71,7 @@ export function creerWidgetTactique(t: Tactique, surReussite?: () => void): HTML
     titre.textContent = `${reussi ? '✓ ' : ''}${t.titre}`;
     const niveau = document.createElement('span');
     niveau.className = `niveau n${t.niveau}`;
-    niveau.textContent = t.role === 'attaquant' ? 'Attaque' : 'Défense';
+    niveau.textContent = t.role === 'attaquant' ? (t.niveau === 3 ? 'Tuer' : 'Attaque') : t.niveau === 3 ? 'Vivre' : 'Défense';
     titre.append(' ', niveau);
   }
 
@@ -142,9 +145,10 @@ export function creerWidgetTactique(t: Tactique, surReussite?: () => void): HTML
       // L'ordinateur attaque, avec le meilleur coup.
       const rep = reponseAdverse(partie, problemeDe(t, restants), 'defenseur', restants);
       restants -= 1;
+      joues += 1;
       attendreReponse(rep, () => {
-        if (cibleCapturee()) echouer(pos);
-        else if (restants <= 0) terminer('succes', `Bravo : votre pierre est sauvée. ${t.explication}`);
+        if (cibleCapturee() || !bon) echouer(pos);
+        else if (restants <= 0 || joues >= (t.manches ?? t.profondeur)) terminer('succes', `Bravo : ${t.niveau === 3 ? 'votre groupe est vivant' : 'votre pierre est sauvée'}. ${t.explication}`);
         else {
           retour.className = 'retour info';
           retour.textContent = 'Bien joué. Continuez à défendre.';

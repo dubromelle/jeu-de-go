@@ -15,8 +15,8 @@ export interface Piege {
 
 export interface Tactique {
   id: string;
-  /** 1 = bon côté et filet, 2 = fuir et déjouer les pièges. */
-  niveau: 1 | 2;
+  /** 1 = bon côté et filet, 2 = fuir et déjouer les pièges, 3 = vie et mort. */
+  niveau: 1 | 2 | 3;
   /** Le thème enseigné (affiché sous le titre). */
   theme: string;
   titre: string;
@@ -27,8 +27,13 @@ export interface Tactique {
   role: 'attaquant' | 'defenseur';
   /** Une pierre du groupe visé. */
   cible: Position;
-  /** Nombre de coups de l'attaquant dans le problème. */
+  /** Nombre de coups de l'attaquant dans le problème (profondeur de la vérification par le solveur). */
   profondeur: number;
+  /**
+   * Défense seulement : nombre de coups que l'élève doit jouer pour réussir (par défaut `profondeur`).
+   * Le solveur a déjà prouvé que le premier bon coup survit à `profondeur` coups de l'attaquant.
+   */
+  manches?: number;
   /** Tous les premiers coups corrects (vérifiés par le solveur). */
   solutions: Position[];
   /** Les coups qui tentent, mais échouent. */
@@ -39,7 +44,11 @@ export interface Tactique {
 
 export const ZONE_PARCOURS = { x0: 0, y0: 0, x1: 6, y1: 6 };
 
+/** Les problèmes de vie et mort se jouent dans le coin 4×4 : l'espace des yeux est la seule zone utile. */
+export const ZONE_VIE_MORT = { x0: 0, y0: 0, x1: 3, y1: 3 };
+
 export function problemeDe(t: Tactique, restants: number = t.profondeur): Probleme {
+  if (t.niveau === 3) return { cible: t.cible, profondeur: restants, zone: ZONE_VIE_MORT };
   return { cible: t.cible, profondeur: restants, zone: ZONE_PARCOURS, rayon: 2 };
 }
 
@@ -315,3 +324,97 @@ export const PARCOURS: Tactique[] = [
     explication: 'Noir joue (1,3) : Blanc ne peut que descendre le long du bord, vers la pierre noire en (1,5), et finit sans libertés.',
   },
 ];
+
+// ---------- Niveau 3 : vie et mort dans le coin ----------
+
+interface FormeYeux {
+  id: string;
+  nom: string;
+  /** Les rangées 0 à 4 du coin (le reste du plateau est vide). Les espaces des yeux sont les points vides du bloc blanc. */
+  rangees: string[];
+  /** Le point vital et sa description. */
+  vital: Position;
+  quel: string;
+  /** Les autres intersections de l'espace des yeux (les coups qui échouent). */
+  autres: Position[];
+  explication: string;
+}
+
+const MUR = '.........';
+const bloc = (r: string[]): string[] => [...r.map((x) => x.padEnd(9, '.')), MUR, MUR, MUR, MUR];
+
+const FORMES: FormeYeux[] = [
+  {
+    id: 'trois-ligne',
+    nom: 'Trois en ligne',
+    rangees: ['...OX', 'OOOOX', 'OOOOX', 'OOOOX', 'XXXXX'],
+    vital: { x: 1, y: 0 },
+    quel: 'le point du milieu',
+    autres: [{ x: 0, y: 0 }, { x: 2, y: 0 }],
+    explication: 'Trois intersections libres en ligne forment un espace trop étroit pour deux yeux, sauf si on joue en son milieu. Si Noir y joue, il ne reste à Blanc que deux bouts séparés qu\'il ne peut pas transformer en yeux : le groupe meurt. Si Blanc y joue, les deux bouts deviennent deux yeux distincts : le groupe vit.',
+  },
+  {
+    id: 'trois-coude',
+    nom: 'Trois coudé',
+    rangees: ['..OOX', '.OOOX', 'OOOOX', 'OOOOX', 'XXXXX'],
+    vital: { x: 0, y: 0 },
+    quel: 'le point du coude (dans le coin)',
+    autres: [{ x: 1, y: 0 }, { x: 0, y: 1 }],
+    explication: 'Trois intersections en forme de coude : le point vital est celui du coude, dans le coin. Joué par Noir, il laisse deux petits espaces qui ne font pas d\'yeux ; joué par Blanc, il en fait deux.',
+  },
+  {
+    id: 't-quatre',
+    nom: 'T de quatre',
+    rangees: ['O.OOX', '...OX', 'OOOOX', 'OOOOX', 'XXXXX'],
+    vital: { x: 1, y: 1 },
+    quel: 'le point central du T',
+    autres: [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: 2, y: 1 }],
+    explication: 'Quatre intersections en T : le point central est vital. Si Noir y joue, il reste trois petits espaces séparés qui ne donnent pas deux vrais yeux ; si Blanc y joue, il en fait deux. Attention : un T dont la barre longe le bord, lui, vit toujours.',
+  },
+  {
+    id: 'trois-ligne-2',
+    nom: 'Trois en ligne sur la deuxième ligne',
+    rangees: ['OOOOX', '...OX', 'OOOOX', 'OOOOX', 'XXXXX'],
+    vital: { x: 1, y: 1 },
+    quel: 'le point du milieu',
+    autres: [{ x: 0, y: 1 }, { x: 2, y: 1 }],
+    explication: 'Même forme que « Trois en ligne », décalée d\'une ligne : le point du milieu reste vital, que le groupe soit au bord ou non. Le reconnaître vite, c\'est la base de la vie et de la mort.',
+  },
+];
+
+function formeEnTactiques(f: FormeYeux): Tactique[] {
+  const lignes = bloc(f.rangees);
+  const base = {
+    niveau: 3 as const,
+    theme: 'Vie et mort',
+    lignes,
+    cible: { x: 3, y: 0 }, // une pierre du bloc blanc : présente dans les quatre formes
+    profondeur: 6,
+    solutions: [f.vital],
+  };
+  return [
+    {
+      ...base,
+      id: `vm-attaque-${f.id}`,
+      titre: `${f.nom} : tuer`,
+      consigne: 'Noir joue. Ce groupe blanc n\'a qu\'un espace d\'yeux : trouvez le coup qui l\'empêche de faire deux yeux et le tue.',
+      role: 'attaquant',
+      pieges: f.autres.map((pos) => ({ pos, texte: `Ce n'est pas le point vital : Blanc joue lui-même ${f.quel} et fait deux yeux. Le groupe est vivant.` })),
+      indice: 'Ne remplissez pas un bout de l\'espace : cherchez le point qui, une fois occupé, le coupe en morceaux inutiles.',
+      explication: `${f.explication} Ici, le point vital est ${f.quel}.`,
+    },
+    {
+      ...base,
+      id: `vm-defense-${f.id}`,
+      titre: `${f.nom} : vivre`,
+      consigne: 'Blanc joue. Faites deux yeux pour que ce groupe ne soit jamais capturé.',
+      role: 'defenseur',
+      manches: 1,
+      pieges: f.autres.map((pos) => ({ pos, texte: `Ce n'est pas le point vital : Noir joue lui-même ${f.quel} et votre groupe n'a plus qu'un œil. Il est mort.` })),
+      indice: 'Deux yeux, c\'est deux espaces séparés que Noir ne peut pas remplir. Quel point les sépare ?',
+      explication: `${f.explication} Ici, le point vital est ${f.quel}.`,
+    },
+  ];
+}
+
+PARCOURS.push(...FORMES.flatMap(formeEnTactiques));
