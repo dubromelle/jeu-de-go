@@ -14,3 +14,43 @@ h1 { margin: 0.5rem 0; }
 .boutons { display: flex; gap: 0.75rem; justify-content: center; margin-top: 0.5rem; }
 button { font-size: 1rem; padding: 0.6rem 1.1rem; border-radius: 8px; border: 1px solid #555; background: #fff; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
+
+/* ===== Navigation et contenu pédagogique ===== */
+main { max-width: 640px; }
+nav { display: flex; gap: 0.25rem; justify-content: center; flex-wrap: wrap; margin-bottom: 0.5rem; border-bottom: 1px solid #d8cdb8; padding-bottom: 0.5rem; }
+nav a { padding: 0.45rem 0.9rem; border-radius: 8px; color: #222; text-decoration: none; font-weight: 600; }
+nav a:hover { background: #e9dfca; }
+nav a[aria-current='page'] { background: #e0b567; }
+.intro { color: #444; }
+.lecon { text-align: left; background: #fff; border: 1px solid #d8cdb8; border-radius: 10px; margin: 0.6rem 0; padding: 0.2rem 1rem 1rem; }
+.lecon summary { cursor: pointer; font-weight: 700; padding: 0.7rem 0; }
+.lecon p { line-height: 1.5; }
+figure { margin: 0.8rem auto; max-width: 320px; }
+figcaption { font-size: 0.9rem; color: #555; text-align: center; margin-top: 0.3rem; }
+.exercice { text-align: left; background: #faf6ec; border: 1px solid #e3d8bf; border-radius: 10px; padding: 0.6rem 1rem 1rem; margin: 1rem 0; }
+.exercice h3 { margin: 0.4rem 0; }
+.exercice .zone-goban { max-width: 320px; margin: 0.5rem auto; }
+.niveau { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; vertical-align: middle; }
+.niveau.n1 { background: #dcfce7; color: #14532d; }
+.niveau.n2 { background: #e0f2fe; color: #0c4a6e; }
+.niveau.n3 { background: #ffedd5; color: #7c2d12; }
+.retour { min-height: 1.4em; margin: 0.4rem 0; }
+.retour.ok { color: #14532d; font-weight: 600; }
+.retour.ko { color: #a02020; }
+.retour.info { color: #1e3a8a; }
+.exercice .boutons { justify-content: flex-start; flex-wrap: wrap; }
+.repere { fill: #dc2626; stroke: #fff; stroke-width: 1.5; pointer-events: none; }
+.dernier { fill: none; stroke: #dc2626; stroke-width: 2.5; pointer-events: none; }
+.dernier.noir { stroke: #fca5a5; }
+button.primaire { background: #4f46e5; color: #fff; border-color: #4f46e5; margin-top: 0.5rem; }
+button.discret { margin-top: 1.2rem; font-size: 0.85rem; padding: 0.4rem 0.8rem; }
+.grille-exercices { display: block; }
+.chrono { list-style: none; padding: 0; text-align: left; border-left: 3px solid #e0b567; margin-left: 0.5rem; }
+.chrono li { padding: 0 0 1.2rem 1rem; position: relative; }
+.chrono li::before { content: ''; position: absolute; left: -9px; top: 0.35rem; width: 13px; height: 13px; border-radius: 50%; background: #e0b567; border: 2px solid #f4efe6; }
+.periode { font-size: 0.8rem; font-weight: 700; color: #7c5a0e; text-transform: uppercase; letter-spacing: 0.03em; }
+.chrono h2 { font-size: 1.15rem; margin: 0.15rem 0 0.3rem; }
+.chrono p { margin: 0; line-height: 1.5; }
+.glossaire { text-align: left; }
+.glossaire dt { font-weight: 700; margin-top: 0.6rem; }
+.glossaire dd { margin: 0.1rem 0 0 0; }
