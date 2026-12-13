@@ -99,3 +99,8 @@ button.discret { margin-top: 1.2rem; font-size: 0.85rem; padding: 0.4rem 0.8rem;
   .pierre.fantome, .halo { animation-duration: 0.01s; }
   .confettis.fixe span { top: var(--haut); animation: fondu 0.8s ease-out both; }
 }
+
+/* ===== Parcours avancé ===== */
+.theme { margin: 0 0 0.3rem; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #7c5a0e; }
+.niveau-titre { text-align: left; margin: 1.4rem 0 0.2rem; padding-top: 0.6rem; border-top: 1px solid #d8cdb8; }
+.retour.attente { color: #4f46e5; animation: clignote 1.2s ease-in-out infinite; }
