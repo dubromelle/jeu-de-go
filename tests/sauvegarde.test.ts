@@ -46,14 +46,14 @@ describe('sauvegarde de la partie', () => {
   beforeEach(simulerStockage);
 
   it('écrit puis relit la partie', () => {
-    const s = { mode: 'ordi' as const, niveau: 'moyen' as const, humain: 'blanc' as const, coups: [{ x: 4, y: 4 }, null] };
+    const s = { mode: 'ordi' as const, niveau: 'moyen' as const, humain: 'blanc' as const, handicap: 0, coups: [{ x: 4, y: 4 }, null] };
     ecrireSauvegarde(s);
     expect(lireSauvegarde()).toEqual(s);
   });
 
   it('une partie vide efface la sauvegarde', () => {
-    ecrireSauvegarde({ mode: 'deux', niveau: 'moyen', humain: 'noir', coups: [{ x: 1, y: 1 }] });
-    ecrireSauvegarde({ mode: 'deux', niveau: 'moyen', humain: 'noir', coups: [] });
+    ecrireSauvegarde({ mode: 'deux', niveau: 'moyen', humain: 'noir', handicap: 0, coups: [{ x: 1, y: 1 }] });
+    ecrireSauvegarde({ mode: 'deux', niveau: 'moyen', humain: 'noir', handicap: 0, coups: [] });
     expect(lireSauvegarde()).toBeNull();
   });
 

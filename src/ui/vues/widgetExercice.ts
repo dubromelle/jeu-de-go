@@ -1,6 +1,7 @@
 import { creerPartie, evaluer, type Exercice } from '../../content/exercices';
 import type { Position } from '../../engine/types';
 import { dessinerGoban } from '../goban';
+import { jouerSon } from '../sons';
 import { exerciceReussi, marquerErreur, marquerExercice } from '../progression';
 
 const NIVEAUX = { 1: 'Découverte', 2: 'Application', 3: 'Réflexion' } as const;
@@ -62,6 +63,7 @@ export function creerWidgetExercice(ex: Exercice, surReussite?: () => void): HTM
       dernier = pos;
       retour.className = 'retour ok';
       retour.textContent = `${v.message} ${ex.explication}`;
+      jouerSon('reussite');
       if (!reussi) {
         reussi = true;
         marquerExercice(ex.id);
@@ -71,6 +73,7 @@ export function creerWidgetExercice(ex: Exercice, surReussite?: () => void): HTM
     } else {
       retour.className = 'retour ko';
       retour.textContent = v.message;
+      jouerSon('erreur');
       if (!reussi) { marquerErreur(ex.id); surReussite?.(); }
     }
     dessiner();

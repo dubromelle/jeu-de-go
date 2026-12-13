@@ -2,6 +2,7 @@ import './style.css';
 import { vueExercices } from './vues/exercices';
 import { vueHistoire } from './vues/histoire';
 import { vueJouer } from './vues/jouer';
+import { creerBoutonSon } from './sons';
 import { vueLecons } from './vues/lecons';
 
 const VUES = [
@@ -16,6 +17,7 @@ const nav = document.createElement('nav');
 nav.setAttribute('aria-label', 'Navigation principale');
 const contenu = document.createElement('div');
 contenu.className = 'contenu';
+const boutonSon = creerBoutonSon();
 racine.append(nav, contenu);
 
 function afficher(): void {
@@ -29,6 +31,7 @@ function afficher(): void {
       if (v.id === vue.id) a.setAttribute('aria-current', 'page');
       return a;
     }),
+    boutonSon,
   );
   vue.afficher(contenu);
   window.scrollTo(0, 0);
