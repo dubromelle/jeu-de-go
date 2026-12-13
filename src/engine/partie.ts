@@ -9,6 +9,16 @@ export type ResultatPasse = { ok: true } | { ok: false; raison: 'partie-terminee
 
 export type ResultatCoup = { ok: true; captures: number } | { ok: false; raison: RaisonRefus };
 
+/** L'état d'une partie sous forme de données simples : on peut l'envoyer à un Web Worker. */
+export interface EtatPartie {
+  /** Plateau dessiné (X noir, O blanc, . vide), une chaîne par rangée. */
+  lignes: string[];
+  joueur: Couleur;
+  /** Positions déjà vues (règle du ko). */
+  historique: string[];
+  passes: number;
+}
+
 /** Une partie de go : le noir commence, puis les joueurs alternent. */
 export class Partie {
   plateau: Plateau;
@@ -32,6 +42,37 @@ export class Partie {
     partie.joueurCourant = joueur;
     partie.positionsVues.add(partie.plateau.toString());
     return partie;
+  }
+
+  exporter(): EtatPartie {
+    const t = this.plateau.taille;
+    const texte = this.plateau.toString();
+    const lignes = Array.from({ length: t }, (_, y) => texte.slice(y * t, (y + 1) * t));
+    return { lignes, joueur: this.joueurCourant, historique: [...this.positionsVues], passes: this.passesConsecutives };
+  }
+
+  static depuisEtat(etat: EtatPartie): Partie {
+    const partie = Partie.depuisTexte(etat.lignes, etat.joueur);
+    etat.historique.forEach((h) => partie.positionsVues.add(h));
+    partie.passesConsecutives = etat.passes;
+    return partie;
+  }
+
+  /** Nombre de passes consécutives en cours (0 ou 1 tant que la partie n'est pas finie). */
+  get passesEnCours(): number {
+    return this.passesConsecutives;
+  }
+
+  /** Copie indépendante de la partie : l'IA y essaie des coups sans toucher à la vraie partie. */
+  copie(): Partie {
+    const autre = new Partie(this.plateau.taille);
+    autre.plateau = this.plateau.copie();
+    autre.joueurCourant = this.joueurCourant;
+    autre.captures.noir = this.captures.noir;
+    autre.captures.blanc = this.captures.blanc;
+    autre.passesConsecutives = this.passesConsecutives;
+    this.positionsVues.forEach((v) => autre.positionsVues.add(v));
+    return autre;
   }
 
   get terminee(): boolean {

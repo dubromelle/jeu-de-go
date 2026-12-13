@@ -54,3 +54,7 @@ button.discret { margin-top: 1.2rem; font-size: 0.85rem; padding: 0.4rem 0.8rem;
 .glossaire { text-align: left; }
 .glossaire dt { font-weight: 700; margin-top: 0.6rem; }
 .glossaire dd { margin: 0.1rem 0 0 0; }
+
+/* ===== Jeu contre l'ordinateur ===== */
+.reglages { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: center; margin-bottom: 0.5rem; }
+.choix select { font: inherit; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid #b9ab8c; background: #fff; }
