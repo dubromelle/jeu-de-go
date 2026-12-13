@@ -2,7 +2,7 @@ import { groupeDe } from '../groupe';
 import type { Partie } from '../partie';
 import type { Position } from '../types';
 import { adversaire } from '../types';
-import { coupsCandidats } from './outils';
+import { coupsCandidats, peutTerminerEnPassant } from './outils';
 import type { Joueur } from './types';
 
 /**
@@ -51,14 +51,10 @@ export function noterCoup(partie: Partie, pos: Position): number {
 
 /** Niveau 2 : le meilleur coup selon `noterCoup`, avec un peu de hasard pour varier les parties. */
 export const joueurHeuristique: Joueur = (partie, alea) => {
+  // Si l'adversaire vient de passer et que je gagne déjà, je passe aussi : la partie se termine.
+  if (peutTerminerEnPassant(partie)) return { type: 'passe' };
   const candidats = coupsCandidats(partie);
   if (candidats.length === 0) return { type: 'passe' };
-
-  // Si l'adversaire vient de passer et que je gagne déjà, je passe aussi : la partie se termine.
-  if (partie.passesEnCours === 1) {
-    const s = partie.score();
-    if (s.gagnant === partie.joueurCourant) return { type: 'passe' };
-  }
 
   let meilleur: Position | null = null;
   let meilleureNote = -Infinity;

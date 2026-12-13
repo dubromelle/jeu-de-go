@@ -56,3 +56,8 @@ export function coupAleatoire(partie: Partie, alea: Alea): Position | null {
 }
 
 export { adversaire };
+
+/** Vrai si l'adversaire vient de passer et que le joueur courant est déjà en tête : passer à son tour termine la partie. */
+export function peutTerminerEnPassant(partie: Partie): boolean {
+  return partie.passesEnCours === 1 && partie.score().gagnant === partie.joueurCourant;
+}

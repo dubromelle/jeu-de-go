@@ -15,6 +15,8 @@ let niveau: Niveau = 'moyen';
 /** Couleur de l'humain contre l'ordinateur. */
 let humain: Couleur = 'noir';
 let reflexion = false;
+/** Nombre de passes de l'humain dans cette partie : à la 2e, l'ordinateur accepte de terminer. */
+let passesHumain = 0;
 
 const nom = (c: Couleur): string => (c === 'noir' ? 'Noir' : 'Blanc');
 
@@ -25,6 +27,13 @@ function tourOrdinateur(): boolean {
 /** Si c'est à l'ordinateur de jouer, on lui demande son coup puis on rafraîchit l'écran. */
 function faireJouerOrdinateur(racine: HTMLElement): void {
   if (!tourOrdinateur() || reflexion) return;
+  // L'humain a passé pour la 2e fois : il estime la partie finie, l'ordinateur s'y range.
+  if (partie.passesEnCours === 1 && passesHumain >= 2) {
+    partie.passer();
+    message = 'L\'ordinateur passe aussi : la partie est terminée.';
+    if (racine.querySelector('.reglages')) vueJouer(racine);
+    return;
+  }
   reflexion = true;
   const concernee = partie;
   demanderCoup(partie, niveau)
@@ -56,6 +65,7 @@ function nouvellePartie(racine: HTMLElement): void {
   partie = new Partie(9);
   message = '';
   dernier = undefined;
+  passesHumain = 0;
   vueJouer(racine);
 }
 
@@ -129,6 +139,7 @@ export function vueJouer(racine: HTMLElement): void {
   passer.addEventListener('click', () => {
     if (mode === 'ordi' && partie.joueurCourant !== humain) return;
     partie.passer();
+    if (mode === 'ordi') passesHumain++;
     message = '';
     vueJouer(racine);
   });

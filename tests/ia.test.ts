@@ -55,6 +55,22 @@ describe('IA débutant', () => {
   });
 });
 
+describe('Fin de partie', () => {
+  it('le débutant passe en réponse à une passe', () => {
+    const p = new Partie(5);
+    p.passer();
+    expect(joueurAleatoire(p, graine(8))).toEqual({ type: 'passe' });
+  });
+
+  it('moyen et fort passent en réponse à une passe quand ils gagnent', () => {
+    // Plateau vide : le komi donne l'avantage à Blanc, qui conclut après la passe de Noir.
+    const noir = new Partie(9);
+    noir.passer();
+    expect(joueurHeuristique(noir, graine(9))).toEqual({ type: 'passe' });
+    expect(creerJoueurMcts({ iterations: 20, tempsMs: 0 })(noir, graine(9))).toEqual({ type: 'passe' });
+  });
+});
+
 describe('IA moyen', () => {
   it('capture une pierre en atari', () => {
     const p = Partie.depuisTexte([

@@ -1,7 +1,7 @@
 import type { Partie } from '../partie';
 import { adversaire, type Couleur, type Position } from '../types';
 import { groupeDe } from '../groupe';
-import { coupAleatoire, coupsCandidats } from './outils';
+import { coupAleatoire, coupsCandidats, peutTerminerEnPassant } from './outils';
 import type { Alea, Joueur } from './types';
 
 /**
@@ -100,7 +100,7 @@ function meilleurEnfant(noeud: Noeud): Noeud {
 
 export function creerJoueurMcts(options: OptionsMcts): Joueur {
   return (partie, alea) => {
-    if (partie.terminee) return { type: 'passe' };
+    if (partie.terminee || peutTerminerEnPassant(partie)) return { type: 'passe' };
     const racine = creerNoeud(partie, null, null, adversaire(partie.joueurCourant));
     if (racine.aEssayer.length === 1 && racine.aEssayer[0] === 'passe') return { type: 'passe' };
 
