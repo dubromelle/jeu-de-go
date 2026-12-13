@@ -4,13 +4,21 @@ import { groupeDe } from '../../engine/groupe';
 import { compterAvecMortes } from '../../engine/mortes';
 import { Partie } from '../../engine/partie';
 import type { Couleur, Position } from '../../engine/types';
+import { lancerConfettis, pierresPrises, type PierrePrise } from '../effets';
 import { dessinerGoban } from '../goban';
 import { annuler, demanderCoup, demanderMortes } from '../ordinateur';
 
 type Mode = 'deux' | 'ordi';
 
 let partie = new Partie(9);
-let message = '';
+/** Message sous le plateau : refus d'un coup, capture, ou information de l'ordinateur. */
+let info: { texte: string; genre: 'refus' | 'capture' | 'info' } | null = null;
+/** Effets à jouer une seule fois, au prochain dessin (pierres prises, pierre posée, compteur qui monte). */
+let effet: { fantomes: PierrePrise[]; neuve: Position | null; rebond: Couleur | null } | null = null;
+/** Les confettis ne sont lancés qu'une fois par partie. */
+let celebre = false;
+/** Délai minimal avant le coup de l'ordinateur : on a le temps de voir ce qu'on vient de jouer. */
+const PAUSE_ORDINATEUR_MS = 900;
 let dernier: Position | undefined;
 let mode: Mode = 'deux';
 let niveau: Niveau = 'moyen';
@@ -29,6 +37,21 @@ interface Marquage {
 }
 let marquage: Marquage | null = null;
 
+/** Joue un coup, mémorise les effets visuels (captures, pierre posée) et le message. */
+function appliquerCoup(pos: Position, qui: string): ReturnType<Partie['jouer']> {
+  const joueur = partie.joueurCourant;
+  const avant = partie.plateau.copie();
+  const r = partie.jouer(pos);
+  if (!r.ok) return r;
+  dernier = pos;
+  const prises = pierresPrises(avant, partie.plateau);
+  effet = { fantomes: prises, neuve: pos, rebond: prises.length > 0 ? joueur : null };
+  info = prises.length > 0
+    ? { texte: `${qui} capture ${prises.length} pierre${prises.length > 1 ? 's' : ''} !`, genre: 'capture' }
+    : null;
+  return r;
+}
+
 const nom = (c: Couleur): string => (c === 'noir' ? 'Noir' : 'Blanc');
 
 function tourOrdinateur(): boolean {
@@ -41,31 +64,33 @@ function faireJouerOrdinateur(racine: HTMLElement): void {
   // L'humain a passé pour la 2e fois : il estime la partie finie, l'ordinateur s'y range.
   if (partie.passesEnCours === 1 && passesHumain >= 2) {
     partie.passer();
-    message = 'L\'ordinateur passe aussi : la partie est terminée.';
+    info = { texte: 'L\'ordinateur passe aussi : la partie est terminée.', genre: 'info' };
     if (racine.querySelector('.reglages')) vueJouer(racine);
     return;
   }
   reflexion = true;
   const concernee = partie;
-  demanderCoup(partie, niveau)
-    .then((d) => {
+  const pause = new Promise<void>((ok) => setTimeout(ok, PAUSE_ORDINATEUR_MS));
+  Promise.all([demanderCoup(partie, niveau), pause])
+    .then(([d]) => {
       if (concernee !== partie) return; // une nouvelle partie a été lancée entre-temps
       reflexion = false;
       if (d.type === 'passe') {
         partie.passer();
-        message = 'L\'ordinateur passe.';
+        info = { texte: 'L\'ordinateur passe.', genre: 'info' };
       } else {
-        const r = partie.jouer(d.pos);
-        message = r.ok ? '' : 'L\'ordinateur a proposé un coup refusé : il passe.';
-        if (r.ok) dernier = d.pos;
-        else partie.passer();
+        const r = appliquerCoup(d.pos, 'L\'ordinateur');
+        if (!r.ok) {
+          partie.passer();
+          info = { texte: 'L\'ordinateur a proposé un coup refusé : il passe.', genre: 'info' };
+        }
       }
       // On ne redessine que si l'élève est encore sur la page « Jouer ».
       if (racine.querySelector('.reglages')) vueJouer(racine);
     })
     .catch(() => {
       reflexion = false;
-      message = 'Le calcul de l\'ordinateur a échoué.';
+      info = { texte: 'Le calcul de l\'ordinateur a échoué.', genre: 'refus' };
       if (racine.querySelector('.reglages')) vueJouer(racine);
     });
 }
@@ -74,7 +99,9 @@ function nouvellePartie(racine: HTMLElement): void {
   annuler();
   reflexion = false;
   partie = new Partie(9);
-  message = '';
+  info = null;
+  effet = null;
+  celebre = false;
   dernier = undefined;
   passesHumain = 0;
   marquage = null;
@@ -127,6 +154,33 @@ function lancerMarquage(racine: HTMLElement): void {
     });
 }
 
+/** Grande carte de fin de partie : le vainqueur, l'écart, et un mot adapté à la situation. */
+function carteVictoire(gagnant: Couleur, ecart: number): HTMLElement {
+  const carte = document.createElement('section');
+  carte.className = 'victoire';
+  const titre = document.createElement('h2');
+  const sous = document.createElement('p');
+  if (ecart === 0) {
+    titre.textContent = 'Égalité parfaite !';
+    sous.textContent = 'Rien ne sépare les deux joueurs.';
+  } else if (mode === 'deux') {
+    titre.textContent = `${nom(gagnant)} gagne de ${ecart} points !`;
+    sous.textContent = 'Bravo aux deux joueurs pour cette partie.';
+  } else if (gagnant === humain) {
+    const n = NIVEAUX.find((x) => x.id === niveau)?.nom ?? '';
+    titre.textContent = `Bravo, vous gagnez de ${ecart} points !`;
+    sous.textContent = `Vous avez battu l'ordinateur (niveau ${n}).`;
+  } else {
+    titre.textContent = `L'ordinateur gagne de ${ecart} points`;
+    sous.textContent = 'Pas de souci : le go se maîtrise en rejouant. Une revanche ?';
+  }
+  const pierre = document.createElement('span');
+  pierre.className = `pierre-carte grande ${gagnant}`;
+  pierre.setAttribute('aria-hidden', 'true');
+  carte.append(ecart === 0 ? '' : pierre, titre, sous);
+  return carte;
+}
+
 export function vueJouer(racine: HTMLElement): void {
   racine.replaceChildren();
   if (partie.terminee) lancerMarquage(racine);
@@ -147,25 +201,59 @@ export function vueJouer(racine: HTMLElement): void {
     );
   }
 
-  const etat = document.createElement('p');
-  etat.className = 'etat';
-  if (partie.terminee && marquage && !marquage.confirme) {
-    etat.textContent = marquage.calcul
-      ? 'Partie terminée. L\'ordinateur cherche les pierres mortes…'
-      : 'Partie terminée. Les pierres marquées d\'un point rouge sont considérées comme mortes. Cliquez sur un groupe pour le marquer ou le démarquer, puis confirmez.';
-  } else if (partie.terminee && marquage) {
-    const s = compterAvecMortes(partie.plateau, marquage.morts);
-    etat.textContent = `Score final : Noir ${s.noir} – Blanc ${s.blanc} (komi ${s.komi} inclus). ${nom(s.gagnant)} gagne de ${s.ecart} points.`;
-  } else if (reflexion) {
-    etat.textContent = 'L\'ordinateur réfléchit…';
-  } else {
-    etat.textContent = `Au tour de ${nom(partie.joueurCourant)}${mode === 'ordi' ? (partie.joueurCourant === humain ? ' (vous)' : ' (ordinateur)') : ''}. Prisonniers : Noir ${partie.captures.noir}, Blanc ${partie.captures.blanc}.`;
+  const e = effet;
+  effet = null;
+
+  // Bandeau : une carte par joueur, celle du joueur dont c'est le tour est en surbrillance.
+  const bandeau = document.createElement('div');
+  bandeau.className = 'bandeau';
+  for (const c of ['noir', 'blanc'] as Couleur[]) {
+    const carte = document.createElement('div');
+    carte.className = `carte-joueur ${c}`;
+    const actif = !partie.terminee && partie.joueurCourant === c;
+    if (actif) carte.classList.add('actif');
+    const pierre = document.createElement('span');
+    pierre.className = `pierre-carte ${c}`;
+    pierre.setAttribute('aria-hidden', 'true');
+    const qui = document.createElement('span');
+    qui.className = 'qui';
+    qui.textContent = `${nom(c)}${mode === 'ordi' ? (c === humain ? ' · vous' : ' · ordinateur') : ''}`;
+    const prisonniers = document.createElement('span');
+    prisonniers.className = 'prisonniers';
+    if (e?.rebond === c) prisonniers.classList.add('rebond');
+    prisonniers.textContent = `${partie.captures[c]} prisonnier${partie.captures[c] > 1 ? 's' : ''}`;
+    carte.append(pierre, qui, prisonniers);
+    bandeau.append(carte);
   }
 
-  const info = document.createElement('p');
-  info.className = 'message';
-  info.setAttribute('role', 'status');
-  info.textContent = message;
+  const etat = document.createElement('p');
+  etat.className = 'etat';
+  etat.setAttribute('role', 'status');
+  let victoire: HTMLElement | null = null;
+  if (partie.terminee && marquage && !marquage.confirme) {
+    etat.textContent = marquage.calcul
+      ? 'Partie terminée : l\'ordinateur cherche les pierres mortes…'
+      : 'Partie terminée. Les pierres à point rouge sont mortes : cliquez sur un groupe pour le marquer ou le démarquer, puis confirmez.';
+  } else if (partie.terminee && marquage) {
+    const s = compterAvecMortes(partie.plateau, marquage.morts);
+    etat.textContent = `Score final : Noir ${s.noir} – Blanc ${s.blanc} (komi ${s.komi} inclus)`;
+    victoire = carteVictoire(s.gagnant, s.ecart);
+    if (!celebre) {
+      celebre = true;
+      if (s.ecart > 0 && (mode === 'deux' || s.gagnant === humain)) lancerConfettis();
+    }
+  } else if (reflexion || tourOrdinateur()) {
+    etat.textContent = 'L\'ordinateur réfléchit…';
+    etat.classList.add('attente');
+  } else {
+    etat.textContent = `À ${nom(partie.joueurCourant)} de jouer${mode === 'ordi' ? ' (vous)' : ''}`;
+  }
+
+  const message = document.createElement('p');
+  message.className = `message ${info?.genre ?? ''}`;
+  message.setAttribute('role', 'status');
+  message.textContent = info?.texte ?? '';
+  message.hidden = !info;
 
   // Repères rouges : toutes les pierres des groupes marqués morts.
   const reperes: Position[] = [];
@@ -181,12 +269,11 @@ export function vueJouer(racine: HTMLElement): void {
         return;
       }
       if (reflexion || (mode === 'ordi' && partie.joueurCourant !== humain)) return;
-      const r = partie.jouer(pos);
-      message = r.ok ? '' : MESSAGES_REFUS[r.raison];
-      if (r.ok) dernier = pos;
+      const r = appliquerCoup(pos, nom(partie.joueurCourant));
+      if (!r.ok) info = { texte: MESSAGES_REFUS[r.raison], genre: 'refus' };
       vueJouer(racine);
     },
-    { dernier, reperes },
+    { dernier, reperes, fantomes: e?.fantomes, neuve: e?.neuve ?? undefined },
   );
 
   const passer = document.createElement('button');
@@ -197,7 +284,7 @@ export function vueJouer(racine: HTMLElement): void {
     if (mode === 'ordi' && partie.joueurCourant !== humain) return;
     partie.passer();
     if (mode === 'ordi') passesHumain++;
-    message = '';
+    info = null;
     vueJouer(racine);
   });
 
@@ -220,7 +307,9 @@ export function vueJouer(racine: HTMLElement): void {
   }
   boutons.append(nouvelle);
 
-  racine.append(titre, reglages, etat, goban, info, boutons);
+  racine.append(titre, reglages, bandeau, etat);
+  if (victoire) racine.append(victoire);
+  racine.append(goban, message, boutons);
 
   if (mode === 'ordi') {
     const desc = document.createElement('p');

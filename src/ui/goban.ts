@@ -1,5 +1,6 @@
 import type { Plateau } from '../engine/plateau';
 import type { Position } from '../engine/types';
+import type { PierrePrise } from './effets';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const CASE = 40; // taille d'une case dans le repère SVG
@@ -24,6 +25,10 @@ export interface OptionsGoban {
   reperes?: Position[];
   /** Dernière pierre posée, marquée d'un anneau. */
   dernier?: Position;
+  /** Pierres qui viennent d'être capturées : elles s'estompent avec un halo rouge. */
+  fantomes?: PierrePrise[];
+  /** Pierre qui vient d'être posée : elle « tombe » sur le plateau. */
+  neuve?: Position;
 }
 
 /**
@@ -52,7 +57,10 @@ export function dessinerGoban(plateau: Plateau, surClic?: (pos: Position) => voi
       const cx = MARGE + x * CASE;
       const cy = MARGE + y * CASE;
       const couleur = plateau.lire({ x, y });
-      if (couleur !== null) svg.append(el('circle', { cx, cy, r: CASE * 0.46, class: `pierre ${couleur}` }));
+      if (couleur !== null) {
+        const neuve = options.neuve && options.neuve.x === x && options.neuve.y === y;
+        svg.append(el('circle', { cx, cy, r: CASE * 0.46, class: `pierre ${couleur}${neuve ? ' neuve' : ''}` }));
+      }
       if (options.dernier && options.dernier.x === x && options.dernier.y === y) {
         svg.append(el('circle', { cx, cy, r: CASE * 0.22, class: `dernier ${couleur ?? ''}` }));
       }
@@ -63,6 +71,12 @@ export function dessinerGoban(plateau: Plateau, surClic?: (pos: Position) => voi
         svg.append(zone);
       }
     }
+  }
+  for (const f of options.fantomes ?? []) {
+    const cx = MARGE + f.pos.x * CASE;
+    const cy = MARGE + f.pos.y * CASE;
+    svg.append(el('circle', { cx, cy, r: CASE * 0.46, class: 'halo' }));
+    svg.append(el('circle', { cx, cy, r: CASE * 0.46, class: `pierre ${f.couleur} fantome` }));
   }
   for (const r of options.reperes ?? []) {
     svg.append(el('circle', { cx: MARGE + r.x * CASE, cy: MARGE + r.y * CASE, r: 6, class: 'repere' }));

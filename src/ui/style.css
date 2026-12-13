@@ -58,3 +58,44 @@ button.discret { margin-top: 1.2rem; font-size: 0.85rem; padding: 0.4rem 0.8rem;
 /* ===== Jeu contre l'ordinateur ===== */
 .reglages { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: center; margin-bottom: 0.5rem; }
 .choix select { font: inherit; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid #b9ab8c; background: #fff; }
+
+/* ===== Bandeau, captures, victoire ===== */
+.bandeau { display: flex; gap: 0.6rem; margin: 0.4rem 0; }
+.carte-joueur { flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'p q' 'p c'; gap: 0 0.7rem; align-items: center; text-align: left; padding: 0.6rem 0.8rem; border-radius: 12px; background: #fff; border: 2px solid #d8cdb8; opacity: 0.75; transition: opacity 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.carte-joueur.actif { opacity: 1; border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.18); animation: pulsation 1.6s ease-in-out infinite; }
+.pierre-carte { grid-area: p; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: inline-block; }
+.pierre-carte.noir { background: radial-gradient(circle at 35% 35%, #555, #111 70%); }
+.pierre-carte.blanc { background: radial-gradient(circle at 35% 35%, #fff, #ddd 80%); border: 1px solid #888; }
+.pierre-carte.grande { width: 3.4rem; height: 3.4rem; animation: pulsation 1.2s ease-in-out infinite; }
+.qui { grid-area: q; font-weight: 700; }
+.prisonniers { grid-area: c; font-size: 0.9rem; color: #555; transform-origin: left center; }
+.prisonniers.rebond { animation: rebond 0.7s ease-out; color: #b91c1c; font-weight: 700; }
+.etat { font-size: 1.3rem; font-weight: 700; margin: 0.6rem 0; min-height: 1.6em; }
+.etat.attente { color: #4f46e5; animation: clignote 1.2s ease-in-out infinite; }
+.message { margin: 0.6rem 0; padding: 0.55rem 0.9rem; border-radius: 10px; font-weight: 600; min-height: 0; }
+.message[hidden] { display: none; }
+.message.refus { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.message.capture { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.message.info { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
+.pierre.neuve { transform-box: fill-box; transform-origin: center; animation: pose 0.35s ease-out; }
+.pierre.fantome { transform-box: fill-box; transform-origin: center; pointer-events: none; animation: capture 0.9s ease-in forwards; }
+.halo { fill: none; stroke: #dc2626; stroke-width: 3; transform-box: fill-box; transform-origin: center; pointer-events: none; animation: halo 0.9s ease-out forwards; }
+.victoire { margin: 0.6rem 0; padding: 1rem; border-radius: 16px; background: linear-gradient(135deg, #fef3c7, #fde68a); border: 2px solid #f59e0b; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; animation: apparition 0.6s ease-out; }
+.victoire h2 { margin: 0.2rem 0 0; font-size: 1.5rem; color: #78350f; }
+.victoire p { margin: 0; color: #92400e; }
+.confettis { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 10; }
+.confettis span { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation-name: chute; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes pose { from { transform: scale(1.5); opacity: 0.2; } to { transform: scale(1); opacity: 1; } }
+@keyframes capture { 0% { opacity: 1; transform: scale(1); } 40% { opacity: 0.9; transform: scale(1.12); } 100% { opacity: 0; transform: scale(0.2); } }
+@keyframes halo { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(2.2); } }
+@keyframes rebond { 0% { transform: scale(1); } 30% { transform: scale(1.5); } 60% { transform: scale(0.95); } 100% { transform: scale(1); } }
+@keyframes pulsation { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes clignote { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes apparition { from { opacity: 0; transform: translateY(-12px) scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes fondu { from { opacity: 0; } to { opacity: 0.9; } }
+@keyframes chute { from { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; } to { transform: translate3d(var(--derive), 110vh, 0) rotate(720deg); opacity: 0.9; } }
+@media (prefers-reduced-motion: reduce) {
+  .carte-joueur.actif, .pierre-carte.grande, .etat.attente, .victoire, .prisonniers.rebond, .pierre.neuve { animation: none; }
+  .pierre.fantome, .halo { animation-duration: 0.01s; }
+  .confettis.fixe span { top: var(--haut); animation: fondu 0.8s ease-out both; }
+}
