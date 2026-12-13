@@ -1,3 +1,4 @@
+import { HANDICAP_MAX } from '../engine/handicap';
 import type { Niveau } from '../engine/ia';
 import type { Couleur, Position } from '../engine/types';
 
@@ -11,6 +12,8 @@ export interface Sauvegarde {
   mode: 'deux' | 'ordi';
   niveau: Niveau;
   humain: Couleur;
+  /** Pierres de handicap de Noir (0 ou 2 à 5). */
+  handicap: number;
   /** Les coups dans l'ordre ; `null` = passe. Noir joue en premier. */
   coups: (Position | null)[];
 }
@@ -23,7 +26,12 @@ export function lireSauvegarde(): Sauvegarde | null {
     const brut = localStorage.getItem(CLE);
     if (!brut) return null;
     const s = JSON.parse(brut) as Partial<Sauvegarde>;
+    s.handicap ??= 0;
     const valide =
+      Number.isInteger(s.handicap) &&
+      s.handicap >= 0 &&
+      s.handicap <= HANDICAP_MAX &&
+      s.handicap !== 1 &&
       (s.mode === 'deux' || s.mode === 'ordi') &&
       (s.humain === 'noir' || s.humain === 'blanc') &&
       typeof s.niveau === 'string' &&

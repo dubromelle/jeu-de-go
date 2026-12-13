@@ -1,4 +1,5 @@
 import { MESSAGES_REFUS } from '../../content/messages';
+import { HANDICAP_MAX } from '../../engine/handicap';
 import { NIVEAUX, type Niveau } from '../../engine/ia';
 import { groupeDe } from '../../engine/groupe';
 import { compterAvecMortes } from '../../engine/mortes';
@@ -8,10 +9,13 @@ import { lancerConfettis, pierresPrises, type PierrePrise } from '../effets';
 import { dessinerGoban } from '../goban';
 import { annuler, demanderCoup, demanderMortes } from '../ordinateur';
 import { ecrireSauvegarde, lireSauvegarde } from '../sauvegarde';
+import { jouerSon } from '../sons';
 
 type Mode = 'deux' | 'ordi';
 
-let partie = new Partie(9);
+/** Nombre de pierres de handicap de Noir (0 = partie normale ; avec handicap, Blanc joue en premier, sans komi). */
+let handicap = 0;
+let partie = Partie.avecHandicap(0);
 /** Message sous le plateau : refus d'un coup, capture, ou information de l'ordinateur. */
 let info: { texte: string; genre: 'refus' | 'capture' | 'info' } | null = null;
 /** Effets à jouer une seule fois, au prochain dessin (pierres prises, pierre posée, compteur qui monte). */
@@ -31,15 +35,16 @@ let passesHumain = 0;
 /** Tous les coups de la partie (`null` = passe) : sert à la sauvegarde et à l'annulation. */
 let coups: (Position | null)[] = [];
 
-/** Le coup numéro i (à partir de 0) a été joué par Noir s'il est pair, par Blanc sinon. */
-const joueurDuCoup = (i: number): Couleur => (i % 2 === 0 ? 'noir' : 'blanc');
+/** Le coup numéro i (à partir de 0) : les joueurs alternent, Blanc commence quand Noir a un handicap. */
+const joueurDuCoup = (i: number): Couleur => ((i % 2 === 0) === (handicap === 0) ? 'noir' : 'blanc');
 
 /** Reprend la partie sauvegardée dans le navigateur, si elle existe et reste valide. */
 function reprendreSauvegarde(): void {
   const s = lireSauvegarde();
   if (!s || !NIVEAUX.some((n) => n.id === s.niveau)) return;
   try {
-    const reprise = Partie.depuisCoups(s.coups);
+    handicap = s.handicap;
+    const reprise = Partie.depuisCoups(s.coups, s.handicap);
     partie = reprise;
     coups = s.coups;
     mode = s.mode;
@@ -49,7 +54,7 @@ function reprendreSauvegarde(): void {
     dernier = [...s.coups].reverse().find((c) => c !== null) ?? undefined;
     info = { texte: 'Votre partie en cours a été reprise.', genre: 'info' };
   } catch {
-    /* sauvegarde incohérente : on repart d'une partie neuve */
+    handicap = 0; /* sauvegarde incohérente : on repart d'une partie neuve */
   }
 }
 reprendreSauvegarde();
@@ -73,7 +78,7 @@ function annulerDernierCoup(racine: HTMLElement): void {
     retire = joueurDuCoup(coups.length - 1);
     coups = coups.slice(0, -1);
   } while (mode === 'ordi' && retire !== humain);
-  partie = Partie.depuisCoups(coups);
+  partie = Partie.depuisCoups(coups, handicap);
   passesHumain = mode === 'ordi' ? coups.filter((c, i) => c === null && joueurDuCoup(i) === humain).length : 0;
   dernier = [...coups].reverse().find((c) => c !== null) ?? undefined;
   info = { texte: 'Coup annulé.', genre: 'info' };
@@ -101,6 +106,7 @@ function appliquerCoup(pos: Position, qui: string): ReturnType<Partie['jouer']> 
   coups.push(pos);
   dernier = pos;
   const prises = pierresPrises(avant, partie.plateau);
+  jouerSon(prises.length > 0 ? 'capture' : 'pose');
   effet = { fantomes: prises, neuve: pos, rebond: prises.length > 0 ? joueur : null };
   info = prises.length > 0
     ? { texte: `${qui} capture ${prises.length} pierre${prises.length > 1 ? 's' : ''} !`, genre: 'capture' }
@@ -154,7 +160,7 @@ function faireJouerOrdinateur(racine: HTMLElement): void {
 function nouvellePartie(racine: HTMLElement): void {
   annuler();
   reflexion = false;
-  partie = new Partie(9);
+  partie = Partie.avecHandicap(handicap);
   coups = [];
   info = null;
   effet = null;
@@ -240,7 +246,7 @@ function carteVictoire(gagnant: Couleur, ecart: number): HTMLElement {
 
 export function vueJouer(racine: HTMLElement): void {
   racine.replaceChildren();
-  ecrireSauvegarde({ mode, niveau, humain, coups });
+  ecrireSauvegarde({ mode, niveau, humain, handicap, coups });
   if (partie.terminee) lancerMarquage(racine);
 
   const titre = document.createElement('h1');
@@ -255,9 +261,13 @@ export function vueJouer(racine: HTMLElement): void {
   if (mode === 'ordi') {
     reglages.append(
       selecteur<Niveau>('Niveau', niveau, NIVEAUX, (v) => { niveau = v; nouvellePartie(racine); }),
-      selecteur<Couleur>('Vous jouez', humain, [{ id: 'noir', nom: 'Noir (commence)' }, { id: 'blanc', nom: 'Blanc' }], (v) => { humain = v; nouvellePartie(racine); }),
+      selecteur<Couleur>('Vous jouez', humain, [{ id: 'noir', nom: handicap > 0 ? 'Noir (handicap)' : 'Noir (commence)' }, { id: 'blanc', nom: handicap > 0 ? 'Blanc (commence)' : 'Blanc' }], (v) => { humain = v; nouvellePartie(racine); }),
     );
   }
+
+  reglages.append(
+    selecteur<string>('Handicap', String(handicap), [{ id: '0', nom: 'Aucun' }, ...[2, 3, 4, 5].filter((n) => n <= HANDICAP_MAX).map((n) => ({ id: String(n), nom: `${n} pierres` }))], (v) => { handicap = Number(v); nouvellePartie(racine); }),
+  );
 
   const e = effet;
   effet = null;
@@ -293,12 +303,15 @@ export function vueJouer(racine: HTMLElement): void {
       ? 'Partie terminée : l\'ordinateur cherche les pierres mortes…'
       : 'Partie terminée. Les pierres à point rouge sont mortes : cliquez sur un groupe pour le marquer ou le démarquer, puis confirmez.';
   } else if (partie.terminee && marquage) {
-    const s = compterAvecMortes(partie.plateau, marquage.morts);
+    const s = compterAvecMortes(partie.plateau, marquage.morts, partie.komi);
     etat.textContent = `Score final : Noir ${s.noir} – Blanc ${s.blanc} (komi ${s.komi} inclus)`;
     victoire = carteVictoire(s.gagnant, s.ecart);
     if (!celebre) {
       celebre = true;
-      if (s.ecart > 0 && (mode === 'deux' || s.gagnant === humain)) lancerConfettis();
+      if (s.ecart > 0 && (mode === 'deux' || s.gagnant === humain)) {
+        lancerConfettis();
+        jouerSon('victoire');
+      }
     }
   } else if (reflexion || tourOrdinateur()) {
     etat.textContent = 'L\'ordinateur réfléchit…';

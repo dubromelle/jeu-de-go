@@ -1,5 +1,6 @@
-import { compter, type Score } from './comptage';
+import { compter, KOMI_PAR_DEFAUT, type Score } from './comptage';
 import { groupeDe } from './groupe';
+import { pierresDeHandicap } from './handicap';
 import { Plateau } from './plateau';
 import { adversaire, type Couleur, type Position } from './types';
 
@@ -17,12 +18,16 @@ export interface EtatPartie {
   /** Positions déjà vues (règle du ko). */
   historique: string[];
   passes: number;
+  /** Komi de la partie (7 par défaut, 0 avec handicap). */
+  komi?: number;
 }
 
 /** Une partie de go : le noir commence, puis les joueurs alternent. */
 export class Partie {
   plateau: Plateau;
   joueurCourant: Couleur = 'noir';
+  /** Points donnés à Blanc au comptage final : 7 normalement, 0 quand Noir a un handicap. */
+  komi: number = KOMI_PAR_DEFAUT;
   /** Nombre de pierres adverses capturées par chaque joueur. */
   readonly captures: Record<Couleur, number> = { noir: 0, blanc: 0 };
   /** Nombre de passes consécutives : deux passes de suite terminent la partie. */
@@ -44,26 +49,41 @@ export class Partie {
     return partie;
   }
 
+  /**
+   * Partie avec handicap : Noir pose `n` pierres d'avance, Blanc joue le premier coup et le komi
+   * est supprimé (les pierres de handicap compensent). `n` = 0 donne une partie normale.
+   */
+  static avecHandicap(n: number): Partie {
+    const partie = new Partie(9);
+    if (n === 0) return partie;
+    for (const pos of pierresDeHandicap(n)) partie.plateau.ecrire(pos, 'noir');
+    partie.joueurCourant = 'blanc';
+    partie.komi = 0;
+    partie.positionsVues.add(partie.plateau.toString());
+    return partie;
+  }
+
   exporter(): EtatPartie {
     const t = this.plateau.taille;
     const texte = this.plateau.toString();
     const lignes = Array.from({ length: t }, (_, y) => texte.slice(y * t, (y + 1) * t));
-    return { lignes, joueur: this.joueurCourant, historique: [...this.positionsVues], passes: this.passesConsecutives };
+    return { lignes, joueur: this.joueurCourant, historique: [...this.positionsVues], passes: this.passesConsecutives, komi: this.komi };
   }
 
   static depuisEtat(etat: EtatPartie): Partie {
     const partie = Partie.depuisTexte(etat.lignes, etat.joueur);
     etat.historique.forEach((h) => partie.positionsVues.add(h));
     partie.passesConsecutives = etat.passes;
+    if (etat.komi !== undefined) partie.komi = etat.komi;
     return partie;
   }
 
   /**
    * Rejoue une suite de coups depuis une partie vide (`null` = passe). Sert à reprendre une partie
-   * sauvegardée et à annuler un coup. Lève une erreur si un coup est illégal.
+   * sauvegardée et à annuler un coup (avec le même handicap qu'au départ). Lève une erreur si un coup est illégal.
    */
-  static depuisCoups(coups: (Position | null)[], taille: number = 9): Partie {
-    const partie = new Partie(taille);
+  static depuisCoups(coups: (Position | null)[], handicap: number = 0): Partie {
+    const partie = Partie.avecHandicap(handicap);
     coups.forEach((c, i) => {
       const r = c ? partie.jouer(c) : partie.passer();
       if (!r.ok) throw new Error(`Coup ${i + 1} illégal (${r.raison}).`);
@@ -81,6 +101,7 @@ export class Partie {
     const autre = new Partie(this.plateau.taille);
     autre.plateau = this.plateau.copie();
     autre.joueurCourant = this.joueurCourant;
+    autre.komi = this.komi;
     autre.captures.noir = this.captures.noir;
     autre.captures.blanc = this.captures.blanc;
     autre.passesConsecutives = this.passesConsecutives;
@@ -93,7 +114,7 @@ export class Partie {
   }
 
   /** Score actuel (comptage simple, voir comptage.ts). */
-  score(komi?: number): Score {
+  score(komi: number = this.komi): Score {
     return compter(this.plateau, komi);
   }
 
