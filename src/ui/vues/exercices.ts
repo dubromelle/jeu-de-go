@@ -1,6 +1,8 @@
 import { EXERCICES } from '../../content/exercices';
+import { COURSES } from '../../content/courses';
 import { PARCOURS } from '../../content/parcours';
 import { exerciceReussi, reinitialiser } from '../progression';
+import { creerWidgetCourse } from './widgetCourse';
 import { creerWidgetExercice } from './widgetExercice';
 import { creerWidgetTactique } from './widgetTactique';
 
@@ -11,6 +13,7 @@ const SERIES = [
   { id: 'avance1', nom: 'Avancé 1 : bon côté et filets' },
   { id: 'avance2', nom: 'Avancé 2 : fuites et pièges' },
   { id: 'avance3', nom: 'Avancé 3 : vie et mort' },
+  { id: 'avance4', nom: 'Avancé 4 : courses de libertés' },
 ] as const;
 type Serie = (typeof SERIES)[number]['id'];
 
@@ -28,7 +31,8 @@ export function vueExercices(racine: HTMLElement): void {
   const ids1 = PARCOURS.filter((t) => t.niveau === 1).map((t) => t.id);
   const ids2 = PARCOURS.filter((t) => t.niveau === 2).map((t) => t.id);
   const ids3 = PARCOURS.filter((t) => t.niveau === 3).map((t) => t.id);
-  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2, ...ids3], bases: idsBases, avance1: ids1, avance2: ids2, avance3: ids3 };
+  const ids4 = COURSES.map((x) => x.id);
+  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2, ...ids3, ...ids4], bases: idsBases, avance1: ids1, avance2: ids2, avance3: ids3, avance4: ids4 };
 
   const menu = document.createElement('label');
   menu.className = 'choix';
@@ -95,6 +99,17 @@ export function vueExercices(racine: HTMLElement): void {
     h.textContent = a.titre;
     racine.append(h);
     for (const t of PARCOURS.filter((x) => x.niveau === a.niveau)) racine.append(creerWidgetTactique(t, majMenu));
+  }
+
+  if (montrer('avance4')) {
+    const h = document.createElement('h2');
+    h.className = 'niveau-titre';
+    h.textContent = 'Avancé 4 : courses de libertés';
+    const p = document.createElement('p');
+    p.className = 'intro';
+    p.textContent = 'Deux groupes voisins sans yeux se disputent leurs libertés. Comptez-les, tenez compte de qui joue en premier, puis désignez le gagnant.';
+    racine.append(h, p);
+    for (const c of COURSES) racine.append(creerWidgetCourse(c, majMenu));
   }
 
   const raz = document.createElement('button');
