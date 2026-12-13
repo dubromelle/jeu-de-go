@@ -58,6 +58,19 @@ export class Partie {
     return partie;
   }
 
+  /**
+   * Rejoue une suite de coups depuis une partie vide (`null` = passe). Sert à reprendre une partie
+   * sauvegardée et à annuler un coup. Lève une erreur si un coup est illégal.
+   */
+  static depuisCoups(coups: (Position | null)[], taille: number = 9): Partie {
+    const partie = new Partie(taille);
+    coups.forEach((c, i) => {
+      const r = c ? partie.jouer(c) : partie.passer();
+      if (!r.ok) throw new Error(`Coup ${i + 1} illégal (${r.raison}).`);
+    });
+    return partie;
+  }
+
   /** Nombre de passes consécutives en cours (0 ou 1 tant que la partie n'est pas finie). */
   get passesEnCours(): number {
     return this.passesConsecutives;

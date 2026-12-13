@@ -1,7 +1,8 @@
 import { EXERCICES } from '../../content/exercices';
 import { COURSES } from '../../content/courses';
 import { PARCOURS } from '../../content/parcours';
-import { exerciceReussi, reinitialiser } from '../progression';
+import { LECONS } from '../../content/lecons';
+import { exerciceReussi, idsARevoir, leconLue, reinitialiser } from '../progression';
 import { creerWidgetCourse } from './widgetCourse';
 import { creerWidgetExercice } from './widgetExercice';
 import { creerWidgetTactique } from './widgetTactique';
@@ -14,6 +15,7 @@ const SERIES = [
   { id: 'avance2', nom: 'Avancé 2 : fuites et pièges' },
   { id: 'avance3', nom: 'Avancé 3 : vie et mort' },
   { id: 'avance4', nom: 'Avancé 4 : courses de libertés' },
+  { id: 'revoir', nom: 'À revoir (mes erreurs)' },
 ] as const;
 type Serie = (typeof SERIES)[number]['id'];
 
@@ -32,7 +34,42 @@ export function vueExercices(racine: HTMLElement): void {
   const ids2 = PARCOURS.filter((t) => t.niveau === 2).map((t) => t.id);
   const ids3 = PARCOURS.filter((t) => t.niveau === 3).map((t) => t.id);
   const ids4 = COURSES.map((x) => x.id);
-  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2, ...ids3, ...ids4], bases: idsBases, avance1: ids1, avance2: ids2, avance3: ids3, avance4: ids4 };
+  const idsSerie: Record<Serie, string[]> = { tous: [...idsBases, ...ids1, ...ids2, ...ids3, ...ids4], bases: idsBases, avance1: ids1, avance2: ids2, avance3: ids3, avance4: ids4, revoir: idsARevoir() };
+
+  const libelle = (s: (typeof SERIES)[number]): string =>
+    s.id === 'revoir' ? `${s.nom} (${idsARevoir().length})` : `${s.nom} (${reussis(idsSerie[s.id])}/${idsSerie[s.id].length})`;
+
+  /** Tableau de bord : la progression de chaque série et des leçons. */
+  const creerTableau = (): HTMLElement => {
+    const t = document.createElement('section');
+    t.className = 'tableau-progression';
+    const h = document.createElement('h2');
+    h.textContent = 'Ma progression';
+    t.append(h);
+    const ligne = (nomLigne: string, fait: number, total: number): void => {
+      const l = document.createElement('div');
+      l.className = 'ligne-progression';
+      const n = document.createElement('span');
+      n.textContent = nomLigne;
+      const barre = document.createElement('progress');
+      barre.max = total;
+      barre.value = fait;
+      const c = document.createElement('span');
+      c.className = 'compte';
+      c.textContent = `${fait}/${total}`;
+      l.append(n, barre, c);
+      t.append(l);
+    };
+    ligne('Leçons lues', LECONS.filter((x) => leconLue(x.id)).length, LECONS.length);
+    for (const s of SERIES) if (s.id !== 'tous' && s.id !== 'revoir') ligne(s.nom, reussis(idsSerie[s.id]), idsSerie[s.id].length);
+    const rev = document.createElement('p');
+    rev.className = 'intro';
+    const n = idsARevoir().length;
+    rev.textContent = n === 0 ? 'Aucune erreur à revoir pour le moment.' : `${n} exercice${n > 1 ? 's' : ''} à revoir : choisissez la série « À revoir ».`;
+    t.append(rev);
+    return t;
+  };
+  let tableau = creerTableau();
 
   const menu = document.createElement('label');
   menu.className = 'choix';
@@ -41,7 +78,7 @@ export function vueExercices(racine: HTMLElement): void {
   for (const s of SERIES) {
     const o = document.createElement('option');
     o.value = s.id;
-    o.textContent = `${s.nom} (${reussis(idsSerie[s.id])}/${idsSerie[s.id].length})`;
+    o.textContent = libelle(s);
     o.selected = s.id === serie;
     select.append(o);
   }
@@ -53,14 +90,15 @@ export function vueExercices(racine: HTMLElement): void {
   const reglages = document.createElement('div');
   reglages.className = 'reglages';
   reglages.append(menu);
-  racine.append(titre, reglages);
+  racine.append(titre, tableau, reglages);
 
   // Après chaque réussite, on met à jour les compteurs du menu sans redessiner les exercices.
   const majMenu = (): void => {
     [...select.options].forEach((o, i) => {
-      const s = SERIES[i]!;
-      o.textContent = `${s.nom} (${reussis(idsSerie[s.id])}/${idsSerie[s.id].length})`;
+      o.textContent = libelle(SERIES[i]!);
     });
+    idsSerie.revoir = idsARevoir();
+    tableau.replaceWith((tableau = creerTableau()));
   };
 
   const montrer = (id: Exclude<Serie, 'tous'>): boolean => serie === 'tous' || serie === id;
@@ -110,6 +148,21 @@ export function vueExercices(racine: HTMLElement): void {
     p.textContent = 'Deux groupes voisins sans yeux se disputent leurs libertés. Comptez-les, tenez compte de qui joue en premier, puis désignez le gagnant.';
     racine.append(h, p);
     for (const c of COURSES) racine.append(creerWidgetCourse(c, majMenu));
+  }
+
+  if (serie === 'revoir') {
+    const h = document.createElement('h2');
+    h.textContent = 'À revoir';
+    const p = document.createElement('p');
+    p.className = 'intro';
+    const lesIds = new Set(idsARevoir());
+    p.textContent = lesIds.size === 0
+      ? 'Bravo : aucune erreur en attente. Un exercice raté apparaît ici jusqu\'à ce que vous le réussissiez.'
+      : 'Voici les exercices ratés et pas encore réussis depuis. Un exercice disparaît de cette liste dès que vous le réussissez.';
+    racine.append(h, p);
+    for (const ex of EXERCICES) if (lesIds.has(ex.id)) racine.append(creerWidgetExercice(ex, majMenu));
+    for (const t of PARCOURS) if (lesIds.has(t.id)) racine.append(creerWidgetTactique(t, majMenu));
+    for (const c of COURSES) if (lesIds.has(c.id)) racine.append(creerWidgetCourse(c, majMenu));
   }
 
   const raz = document.createElement('button');

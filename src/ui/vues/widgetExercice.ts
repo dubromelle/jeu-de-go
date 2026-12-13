@@ -1,7 +1,7 @@
 import { creerPartie, evaluer, type Exercice } from '../../content/exercices';
 import type { Position } from '../../engine/types';
 import { dessinerGoban } from '../goban';
-import { exerciceReussi, marquerExercice } from '../progression';
+import { exerciceReussi, marquerErreur, marquerExercice } from '../progression';
 
 const NIVEAUX = { 1: 'Découverte', 2: 'Application', 3: 'Réflexion' } as const;
 
@@ -71,6 +71,7 @@ export function creerWidgetExercice(ex: Exercice, surReussite?: () => void): HTM
     } else {
       retour.className = 'retour ko';
       retour.textContent = v.message;
+      if (!reussi) { marquerErreur(ex.id); surReussite?.(); }
     }
     dessiner();
   }

@@ -7,6 +7,7 @@ import type { Couleur, Position } from '../../engine/types';
 import { lancerConfettis, pierresPrises, type PierrePrise } from '../effets';
 import { dessinerGoban } from '../goban';
 import { annuler, demanderCoup, demanderMortes } from '../ordinateur';
+import { ecrireSauvegarde, lireSauvegarde } from '../sauvegarde';
 
 type Mode = 'deux' | 'ordi';
 
@@ -27,6 +28,60 @@ let humain: Couleur = 'noir';
 let reflexion = false;
 /** Nombre de passes de l'humain dans cette partie : à la 2e, l'ordinateur accepte de terminer. */
 let passesHumain = 0;
+/** Tous les coups de la partie (`null` = passe) : sert à la sauvegarde et à l'annulation. */
+let coups: (Position | null)[] = [];
+
+/** Le coup numéro i (à partir de 0) a été joué par Noir s'il est pair, par Blanc sinon. */
+const joueurDuCoup = (i: number): Couleur => (i % 2 === 0 ? 'noir' : 'blanc');
+
+/** Reprend la partie sauvegardée dans le navigateur, si elle existe et reste valide. */
+function reprendreSauvegarde(): void {
+  const s = lireSauvegarde();
+  if (!s || !NIVEAUX.some((n) => n.id === s.niveau)) return;
+  try {
+    const reprise = Partie.depuisCoups(s.coups);
+    partie = reprise;
+    coups = s.coups;
+    mode = s.mode;
+    niveau = s.niveau;
+    humain = s.humain;
+    passesHumain = s.mode === 'ordi' ? s.coups.filter((c, i) => c === null && joueurDuCoup(i) === s.humain).length : 0;
+    dernier = [...s.coups].reverse().find((c) => c !== null) ?? undefined;
+    info = { texte: 'Votre partie en cours a été reprise.', genre: 'info' };
+  } catch {
+    /* sauvegarde incohérente : on repart d'une partie neuve */
+  }
+}
+reprendreSauvegarde();
+
+/** Le joueur courant passe : la passe est aussi mémorisée dans la liste des coups. */
+function passerPartie(): void {
+  partie.passer();
+  coups.push(null);
+}
+
+/** Annuler est possible s'il reste un coup de l'humain (ou de l'un des deux joueurs à deux). */
+const peutAnnuler = (): boolean => coups.some((_, i) => mode === 'deux' || joueurDuCoup(i) === humain);
+
+/** Revient avant le dernier coup de l'humain (et avant la réponse de l'ordinateur, s'il y en a une). */
+function annulerDernierCoup(racine: HTMLElement): void {
+  if (!peutAnnuler()) return;
+  annuler();
+  reflexion = false;
+  let retire: Couleur;
+  do {
+    retire = joueurDuCoup(coups.length - 1);
+    coups = coups.slice(0, -1);
+  } while (mode === 'ordi' && retire !== humain);
+  partie = Partie.depuisCoups(coups);
+  passesHumain = mode === 'ordi' ? coups.filter((c, i) => c === null && joueurDuCoup(i) === humain).length : 0;
+  dernier = [...coups].reverse().find((c) => c !== null) ?? undefined;
+  info = { texte: 'Coup annulé.', genre: 'info' };
+  effet = null;
+  celebre = false;
+  marquage = null;
+  vueJouer(racine);
+}
 
 /** Fin de partie : les joueurs désignent les pierres mortes avant de compter. */
 interface Marquage {
@@ -43,6 +98,7 @@ function appliquerCoup(pos: Position, qui: string): ReturnType<Partie['jouer']> 
   const avant = partie.plateau.copie();
   const r = partie.jouer(pos);
   if (!r.ok) return r;
+  coups.push(pos);
   dernier = pos;
   const prises = pierresPrises(avant, partie.plateau);
   effet = { fantomes: prises, neuve: pos, rebond: prises.length > 0 ? joueur : null };
@@ -63,7 +119,7 @@ function faireJouerOrdinateur(racine: HTMLElement): void {
   if (!tourOrdinateur() || reflexion) return;
   // L'humain a passé pour la 2e fois : il estime la partie finie, l'ordinateur s'y range.
   if (partie.passesEnCours === 1 && passesHumain >= 2) {
-    partie.passer();
+    passerPartie();
     info = { texte: 'L\'ordinateur passe aussi : la partie est terminée.', genre: 'info' };
     if (racine.querySelector('.reglages')) vueJouer(racine);
     return;
@@ -76,12 +132,12 @@ function faireJouerOrdinateur(racine: HTMLElement): void {
       if (concernee !== partie) return; // une nouvelle partie a été lancée entre-temps
       reflexion = false;
       if (d.type === 'passe') {
-        partie.passer();
+        passerPartie();
         info = { texte: 'L\'ordinateur passe.', genre: 'info' };
       } else {
         const r = appliquerCoup(d.pos, 'L\'ordinateur');
         if (!r.ok) {
-          partie.passer();
+          passerPartie();
           info = { texte: 'L\'ordinateur a proposé un coup refusé : il passe.', genre: 'info' };
         }
       }
@@ -99,6 +155,7 @@ function nouvellePartie(racine: HTMLElement): void {
   annuler();
   reflexion = false;
   partie = new Partie(9);
+  coups = [];
   info = null;
   effet = null;
   celebre = false;
@@ -183,6 +240,7 @@ function carteVictoire(gagnant: Couleur, ecart: number): HTMLElement {
 
 export function vueJouer(racine: HTMLElement): void {
   racine.replaceChildren();
+  ecrireSauvegarde({ mode, niveau, humain, coups });
   if (partie.terminee) lancerMarquage(racine);
 
   const titre = document.createElement('h1');
@@ -282,11 +340,16 @@ export function vueJouer(racine: HTMLElement): void {
   passer.hidden = partie.terminee;
   passer.addEventListener('click', () => {
     if (mode === 'ordi' && partie.joueurCourant !== humain) return;
-    partie.passer();
+    passerPartie();
     if (mode === 'ordi') passesHumain++;
     info = null;
     vueJouer(racine);
   });
+
+  const retour = document.createElement('button');
+  retour.textContent = 'Annuler le dernier coup';
+  retour.disabled = !peutAnnuler();
+  retour.addEventListener('click', () => annulerDernierCoup(racine));
 
   const nouvelle = document.createElement('button');
   nouvelle.textContent = 'Nouvelle partie';
@@ -305,7 +368,7 @@ export function vueJouer(racine: HTMLElement): void {
     });
     boutons.append(confirmer);
   }
-  boutons.append(nouvelle);
+  boutons.append(retour, nouvelle);
 
   racine.append(titre, reglages, bandeau, etat);
   if (victoire) racine.append(victoire);

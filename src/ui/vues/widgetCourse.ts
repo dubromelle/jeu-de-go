@@ -4,7 +4,7 @@ import { simulerCourse } from '../../engine/course';
 import type { Couleur, Position } from '../../engine/types';
 import { pierresPrises, type PierrePrise } from '../effets';
 import { dessinerGoban } from '../goban';
-import { exerciceReussi, marquerExercice } from '../progression';
+import { exerciceReussi, marquerErreur, marquerExercice } from '../progression';
 
 const DELAI_COUP_MS = 800;
 const nom = (c: Couleur): string => (c === 'noir' ? 'Noir' : 'Blanc');
@@ -62,6 +62,7 @@ export function creerWidgetCourse(c: Course, surReussite?: () => void): HTMLElem
     const bon = choix === c.gagnant;
     retour.className = bon ? 'retour ok' : 'retour ko';
     retour.textContent = `${bon ? 'Bravo !' : `Non, c'est ${nom(c.gagnant)} qui gagne.`} ${c.explication} Les points rouges sont les libertés de départ.`;
+    if (!bon && !reussi) { marquerErreur(c.id); surReussite?.(); }
     if (bon && !reussi) {
       reussi = true;
       marquerExercice(c.id);

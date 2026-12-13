@@ -4,7 +4,7 @@ import { coupsGagnants, reponseAdverse } from '../../engine/solveur';
 import type { Position } from '../../engine/types';
 import { pierresPrises, type PierrePrise } from '../effets';
 import { dessinerGoban } from '../goban';
-import { exerciceReussi, marquerExercice } from '../progression';
+import { exerciceReussi, marquerErreur, marquerExercice } from '../progression';
 
 const egal = (a: Position, b: Position): boolean => a.x === b.x && a.y === b.y;
 const DELAI_REPONSE_MS = 600;
@@ -92,6 +92,7 @@ export function creerWidgetTactique(t: Tactique, surReussite?: () => void): HTML
     fini = resultat;
     retour.className = resultat === 'succes' ? 'retour ok' : 'retour ko';
     retour.textContent = message;
+    if (resultat === 'echec' && !reussi) { marquerErreur(t.id); surReussite?.(); }
     if (resultat === 'succes' && !reussi) {
       reussi = true;
       marquerExercice(t.id);
