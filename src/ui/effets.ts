@@ -24,15 +24,19 @@ export const animationsReduites = (): boolean =>
 
 const COULEURS = ['#e0b567', '#dc2626', '#4f46e5', '#16a34a', '#f59e0b', '#0ea5e9'];
 
-/** Pluie de confettis ; l'élément se retire tout seul. Rien n'est lancé si l'élève a demandé moins d'animations. */
+/**
+ * Pluie de confettis ; l'élément se retire tout seul.
+ * Si l'élève a demandé moins d'animations, les confettis apparaissent en fondu, sans bouger.
+ */
 export function lancerConfettis(duree = 4500, nombre = 70): void {
-  if (animationsReduites()) return;
+  const fixe = animationsReduites();
   const conteneur = document.createElement('div');
-  conteneur.className = 'confettis';
+  conteneur.className = fixe ? 'confettis fixe' : 'confettis';
   conteneur.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < nombre; i++) {
     const c = document.createElement('span');
     c.style.left = `${Math.random() * 100}%`;
+    if (fixe) c.style.setProperty('--haut', `${Math.round(Math.random() * 70)}vh`);
     c.style.background = COULEURS[i % COULEURS.length]!;
     c.style.animationDelay = `${Math.random() * 1.2}s`;
     c.style.animationDuration = `${2.2 + Math.random() * 1.8}s`;
