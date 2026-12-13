@@ -1,6 +1,9 @@
 import type { Case, Position } from './types';
 
-/** Le goban : une grille carrée d'intersections. */
+/**
+ * JALON 1 : le goban, une grille carrée d'intersections.
+ * Les méthodes marquées « À FAIRE » sont à écrire. Le reste est fourni.
+ */
 export class Plateau {
   private readonly cases: Case[];
 
@@ -8,42 +11,52 @@ export class Plateau {
     this.cases = new Array<Case>(taille * taille).fill(null);
   }
 
-  dansLePlateau({ x, y }: Position): boolean {
-    return x >= 0 && x < this.taille && y >= 0 && y < this.taille;
+  /** À FAIRE : vrai si 0 <= x < taille et 0 <= y < taille. */
+  dansLePlateau(pos: Position): boolean {
+    void pos;
+    throw new Error('À implémenter (jalon 1)');
   }
 
+  /**
+   * À FAIRE : le contenu de l'intersection (noir, blanc ou null).
+   * Lever une RangeError si la position est hors du plateau.
+   * Indice : le tableau `cases` est à une seule dimension, l'indice est y * taille + x.
+   */
   lire(pos: Position): Case {
-    if (!this.dansLePlateau(pos)) throw new RangeError(`Position hors plateau : ${pos.x},${pos.y}`);
-    return this.cases[pos.y * this.taille + pos.x] ?? null;
+    void pos;
+    throw new Error('À implémenter (jalon 1)');
   }
 
+  /** À FAIRE : écrire une valeur dans l'intersection (RangeError si hors plateau). */
   ecrire(pos: Position, valeur: Case): void {
-    if (!this.dansLePlateau(pos)) throw new RangeError(`Position hors plateau : ${pos.x},${pos.y}`);
-    this.cases[pos.y * this.taille + pos.x] = valeur;
+    void pos;
+    void valeur;
+    throw new Error('À implémenter (jalon 1)');
   }
 
-  /** Les (jusqu'à 4) intersections voisines, dans le plateau. */
-  voisins({ x, y }: Position): Position[] {
-    return [
-      { x: x - 1, y },
-      { x: x + 1, y },
-      { x, y: y - 1 },
-      { x, y: y + 1 },
-    ].filter((p) => this.dansLePlateau(p));
+  /**
+   * À FAIRE : les intersections voisines (haut, bas, gauche, droite) qui sont dans le plateau.
+   * Un coin en a 2, un bord 3, le centre 4.
+   */
+  voisins(pos: Position): Position[] {
+    void pos;
+    throw new Error('À implémenter (jalon 1)');
   }
 
+  /**
+   * À FAIRE : un nouveau plateau indépendant, avec le même contenu.
+   * Modifier la copie ne doit pas modifier l'original.
+   */
   copie(): Plateau {
-    const autre = new Plateau(this.taille);
-    this.cases.forEach((c, i) => (autre.cases[i] = c));
-    return autre;
+    throw new Error('À implémenter (jalon 1)');
   }
 
-  /** Représentation textuelle, utile pour comparer deux positions (ko) et pour les tests. */
+  /** FOURNI : représentation textuelle (X noir, O blanc, . vide), pratique pour comparer deux positions. */
   toString(): string {
     return this.cases.map((c) => (c === 'noir' ? 'X' : c === 'blanc' ? 'O' : '.')).join('');
   }
 
-  /** Construit un plateau depuis un dessin : X = noir, O = blanc, . = vide (une ligne par rangée). */
+  /** FOURNI : construit un plateau depuis un dessin (une chaîne par rangée). Sert aux tests. */
   static depuisTexte(lignes: string[]): Plateau {
     const plateau = new Plateau(lignes.length);
     lignes.forEach((ligne, y) => {

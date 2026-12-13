@@ -69,7 +69,5 @@ function afficher(): void {
 
 afficher();
 
-// PWA : le service worker permet l'installation et l'usage hors connexion.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker non enregistré', e));
-}
+// JALON 7 (PWA) : À FAIRE : enregistrer le service worker 'sw.js' (uniquement en production :
+// import.meta.env.PROD), et afficher un avertissement dans la console si l'enregistrement échoue.
