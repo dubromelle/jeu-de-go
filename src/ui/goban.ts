@@ -1,0 +1,53 @@
+import type { Plateau } from '../engine/plateau';
+import type { Position } from '../engine/types';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const CASE = 40; // taille d'une case dans le repère SVG
+const MARGE = 30;
+
+function el<K extends keyof SVGElementTagNameMap>(
+  nom: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(SVG, nom);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+/** Points de repère (hoshi) d'un goban 9×9. */
+const HOSHI: Position[] = [
+  { x: 2, y: 2 }, { x: 6, y: 2 }, { x: 4, y: 4 }, { x: 2, y: 6 }, { x: 6, y: 6 },
+];
+
+/** Dessine le plateau en SVG. `surClic` reçoit l'intersection cliquée. */
+export function dessinerGoban(plateau: Plateau, surClic: (pos: Position) => void): SVGSVGElement {
+  const n = plateau.taille;
+  const cote = MARGE * 2 + CASE * (n - 1);
+  const svg = el('svg', { viewBox: `0 0 ${cote} ${cote}`, class: 'goban', role: 'img', 'aria-label': 'Goban' });
+  svg.append(el('rect', { x: 0, y: 0, width: cote, height: cote, class: 'bois' }));
+
+  for (let i = 0; i < n; i++) {
+    const p = MARGE + i * CASE;
+    svg.append(el('line', { x1: MARGE, y1: p, x2: cote - MARGE, y2: p, class: 'ligne' }));
+    svg.append(el('line', { x1: p, y1: MARGE, x2: p, y2: cote - MARGE, class: 'ligne' }));
+  }
+  if (n === 9) {
+    for (const h of HOSHI) {
+      svg.append(el('circle', { cx: MARGE + h.x * CASE, cy: MARGE + h.y * CASE, r: 4, class: 'hoshi' }));
+    }
+  }
+
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const cx = MARGE + x * CASE;
+      const cy = MARGE + y * CASE;
+      const couleur = plateau.lire({ x, y });
+      if (couleur !== null) svg.append(el('circle', { cx, cy, r: CASE * 0.46, class: `pierre ${couleur}` }));
+      // Zone cliquable transparente sur chaque intersection.
+      const zone = el('rect', { x: cx - CASE / 2, y: cy - CASE / 2, width: CASE, height: CASE, class: 'zone' });
+      zone.addEventListener('click', () => surClic({ x, y }));
+      svg.append(zone);
+    }
+  }
+  return svg;
+}
