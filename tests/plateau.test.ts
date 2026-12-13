@@ -30,7 +30,7 @@ describe('Plateau', () => {
 describe('Partie : poser une pierre', () => {
   it('le noir commence puis les joueurs alternent', () => {
     const g = new Partie();
-    expect(g.jouer({ x: 0, y: 0 })).toEqual({ ok: true });
+    expect(g.jouer({ x: 0, y: 0 })).toEqual({ ok: true, captures: 0 });
     expect(g.plateau.lire({ x: 0, y: 0 })).toBe('noir');
     g.jouer({ x: 1, y: 0 });
     expect(g.plateau.lire({ x: 1, y: 0 })).toBe('blanc');
